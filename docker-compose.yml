@@ -1,0 +1,62 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: phone-ai-agents-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: phone-ai-agents
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - phone-ai-agents-network
+
+  api:
+    build:
+      context: ./phone-ai-agents-golang
+      dockerfile: Dockerfile
+      target: builder
+    container_name: phone-ai-agents-api
+    environment:
+      DB_SSLMODE: disable
+      DB_HOST: postgres
+      DB_USER: &dbuser postgres
+      DB_PASSWORD: &dbpass postgres
+      DB_NAME: &dbname phone-ai-agents
+      DB_PORT: 5432
+
+      PORT: 8000
+      ENV: development
+      X_COMPANY_ID: test
+      X_SYSTEM_ID: test
+      FRONTEND_ORIGIN: &frontend_origin http://localhost:3000
+      SYSTEM_EMAIL_DOMAIN: example.com
+      ADMIN_USERNAME: &admin_username admin@example.com
+      ADMIN_PASSWORD: &admin_password password
+      JWT_SECRET: &jwt_secret secret
+      FROM_EMAIL: example@example.com
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./phone-ai-agents-golang:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: air -c .air.toml
+    networks:
+      - phone-ai-agents-network
+volumes:
+  postgres_data:
+
+networks:
+  phone-ai-agents-network:
+    driver: bridge
